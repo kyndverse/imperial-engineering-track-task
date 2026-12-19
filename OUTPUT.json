@@ -1,0 +1,154 @@
+{
+  "baris_dibaca": 297,
+  "baris_dobel_dibuang": 17,
+  "kunjungan_valid": 262,
+  "peserta_unik": 121,
+  "ditolak": [
+    {
+      "id_kunjungan": "K-0012",
+      "alasan": "selesai_kosong"
+    },
+    {
+      "id_kunjungan": "K-0021",
+      "alasan": "biaya_tidak_valid"
+    },
+    {
+      "id_kunjungan": "K-0045",
+      "alasan": "durasi_negatif"
+    },
+    {
+      "id_kunjungan": "K-0055",
+      "alasan": "layanan_tidak_dikenal"
+    },
+    {
+      "id_kunjungan": "K-0058",
+      "alasan": "selesai_kosong"
+    },
+    {
+      "id_kunjungan": "K-0066",
+      "alasan": "durasi_tidak_wajar"
+    },
+    {
+      "id_kunjungan": "K-0099",
+      "alasan": "durasi_negatif"
+    },
+    {
+      "id_kunjungan": "K-0110",
+      "alasan": "biaya_tidak_valid"
+    },
+    {
+      "id_kunjungan": "K-0140",
+      "alasan": "selesai_kosong"
+    },
+    {
+      "id_kunjungan": "K-0175",
+      "alasan": "durasi_tidak_wajar"
+    },
+    {
+      "id_kunjungan": "K-0188",
+      "alasan": "durasi_negatif"
+    },
+    {
+      "id_kunjungan": "K-0190",
+      "alasan": "layanan_tidak_dikenal"
+    },
+    {
+      "id_kunjungan": "K-0199",
+      "alasan": "selesai_kosong"
+    },
+    {
+      "id_kunjungan": "K-0214",
+      "alasan": "biaya_tidak_valid"
+    },
+    {
+      "id_kunjungan": "K-0230",
+      "alasan": "durasi_negatif"
+    },
+    {
+      "id_kunjungan": "K-0244",
+      "alasan": "biaya_tidak_valid"
+    },
+    {
+      "id_kunjungan": "K-0250",
+      "alasan": "selesai_kosong"
+    },
+    {
+      "id_kunjungan": "K-0261",
+      "alasan": "durasi_negatif"
+    }
+  ],
+  "per_layanan": [
+    {
+      "layanan": "Farmasi",
+      "kunjungan": 52,
+      "durasi_total_menit": 3031,
+      "durasi_median_menit": 62,
+      "biaya_total": 10885500
+    },
+    {
+      "layanan": "Fisioterapi",
+      "kunjungan": 35,
+      "durasi_total_menit": 2203,
+      "durasi_median_menit": 56,
+      "biaya_total": 7664500
+    },
+    {
+      "layanan": "Konsultasi Umum",
+      "kunjungan": 49,
+      "durasi_total_menit": 3019,
+      "durasi_median_menit": 57,
+      "biaya_total": 6191000
+    },
+    {
+      "layanan": "Laboratorium",
+      "kunjungan": 47,
+      "durasi_total_menit": 2726,
+      "durasi_median_menit": 58,
+      "biaya_total": 10508500
+    },
+    {
+      "layanan": "Pendaftaran",
+      "kunjungan": 39,
+      "durasi_total_menit": 2257,
+      "durasi_median_menit": 55,
+      "biaya_total": 816000
+    },
+    {
+      "layanan": "Radiologi",
+      "kunjungan": 40,
+      "durasi_total_menit": 2686,
+      "durasi_median_menit": 68,
+      "biaya_total": 19743000
+    }
+  ],
+  "per_tanggal": [
+    {
+      "tanggal": "2027-03-01",
+      "kunjungan": 47
+    },
+    {
+      "tanggal": "2027-03-02",
+      "kunjungan": 28
+    },
+    {
+      "tanggal": "2027-03-03",
+      "kunjungan": 36
+    },
+    {
+      "tanggal": "2027-03-04",
+      "kunjungan": 38
+    },
+    {
+      "tanggal": "2027-03-05",
+      "kunjungan": 37
+    },
+    {
+      "tanggal": "2027-03-06",
+      "kunjungan": 39
+    },
+    {
+      "tanggal": "2027-03-07",
+      "kunjungan": 37
+    }
+  ]
+}

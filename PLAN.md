@@ -40,7 +40,7 @@ Keputusan turunan (saya tetapkan sendiri, dicatat di README):
 - Kelihatan negatif kalau naif, padahal sah setelah offset: K-0031, K-0077, K-0152. Benar-benar negatif karena offset: K-0188.
 - Lewat tengah malam tapi tanggal tetap sama (kemungkinan salah ketik): K-0099 → `durasi_negatif`.
 - Salah bulan: K-0066 (`2027-04-03`) → `durasi_tidak_wajar`. K-0175 26 jam → tidak wajar.
-- `diperbarui_pada` lebih awal dari kunjungan: K-0175, K-0099, K-0261, K-0045.
+- `diperbarui_pada` lebih awal dari `mulai`: K-0175, K-0099, K-0261.
 - Dobel dengan isi berbeda: K-0042 (biaya), K-0063 (selesai kosong lalu terisi), K-0107 (**layanan berbeda**), K-0128 (baris pertama justru yang terbaru), K-0171 (3 baris, terbaru di tengah), K-0214 (biaya jadi negatif).
 - Layanan di luar daftar: `Parkir` (K-0055), `Layanan Lain` (K-0190).
 - Kunjungan yang tanggalnya bergeser saat dikonversi ke WIB: K-0008, K-0091, K-0254. K-0179 (`Z`) dan K-0236 berbeda tanggal antara UTC dan jam setempat.
