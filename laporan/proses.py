@@ -1,6 +1,10 @@
 """Alur utama: baca CSV -> normalisasi -> dobel -> validasi -> laporan.
 
-Keputusan untuk aturan yang tidak jelas ada di README.md (bagian "Keputusan").
+Urutan ini mengikuti aturan 6 SPEC-LAPORAN (normalisasi, lalu dobel, lalu
+validasi). Keputusan untuk aturan yang tidak jelas (D1-D3 dan keputusan
+turunan) dijelaskan di README.md bagian "Keputusan".
+
+Titik masuk publik: `bangun_laporan(teks_csv) -> dict`.
 """
 
 import csv
@@ -20,8 +24,10 @@ from .normalisasi import (
 )
 from .waktu import WIB, _POLA_WAKTU, parse_waktu, parse_zona
 
+# Durasi di atas batas ini (lebih dari, bukan sama dengan) -> durasi_tidak_wajar.
 BATAS_DURASI = timedelta(hours=24)
 
+# Semua alasan penolakan, dalam urutan pengecekan di `validasi`.
 ALASAN = (
     "selesai_kosong",
     "lainnya",  # mulai/zona/peserta tidak bisa dipakai; dicek sebelum durasi
@@ -34,33 +40,62 @@ ALASAN = (
 
 @dataclass
 class Baris:
-    """Satu baris CSV setelah normalisasi."""
+    """Satu baris CSV setelah normalisasi.
 
-    urutan: int  # posisi di berkas, 0-based
+    Kolom `*_teks` menyimpan teks yang sudah dirapikan (untuk validasi dan
+    pesan galat). Kolom tanpa akhiran berisi nilai hasil parsing, atau `None`
+    jika tidak bisa dibaca.
+    """
+
+    urutan: int  # posisi di berkas, 0-based; penentu seri saat memilih dobel
     id_kunjungan: str
     id_peserta: str
-    layanan: str
+    layanan: str  # sudah dipetakan ke ejaan resmi bila dikenal
     mulai_teks: str
     selesai_teks: str
     zona_teks: str
     biaya_teks: str
-    mulai: datetime | None = None
-    selesai: datetime | None = None
+    mulai: datetime | None = None  # ber-zona
+    selesai: datetime | None = None  # ber-zona
     biaya: Decimal | None = None
-    diperbarui_pada: datetime | None = None
-    mentah: dict = field(default_factory=dict, repr=False)
+    diperbarui_pada: datetime | None = None  # ber-zona; dipakai memilih dobel (D1)
+    mentah: dict = field(default_factory=dict, repr=False)  # baris asli dari CSV, untuk debug
 
 
 def baca_csv(teks: str) -> list[dict]:
-    """Parser CSV sungguhan: catatan multi-baris yang dikutip dihitung satu baris."""
-    if teks.startswith("\ufeff"):
+    """Parse teks CSV menjadi daftar dict (satu dict per baris data).
+
+    Memakai parser CSV sungguhan, bukan `split("\\n")`. Catatan multi-baris
+    yang dikutip (K-0040, K-0118, K-0222) dan tanda kutip ganda `""` di
+    dalamnya terbaca sebagai satu baris. Karena itu `baris_dibaca` = 297,
+    bukan 300 baris teks.
+
+    Args:
+        teks: Isi lengkap berkas CSV, termasuk baris judul.
+
+    Returns:
+        Daftar dict dengan kunci nama kolom. Baris judul tidak ikut.
+    """
+    if teks.startswith("\ufeff"):  # BOM UTF-8 dari Excel/Windows
         teks = teks[1:]
     return list(csv.DictReader(io.StringIO(teks, newline="")))
 
 
 def normalisasi(baris_mentah: list[dict]) -> list[Baris]:
+    """Tahap 1: rapikan semua kolom dan parse waktu serta biaya untuk setiap baris.
+
+    Belum ada yang dibuang atau ditolak di tahap ini. Nilai yang tidak bisa
+    dibaca disimpan sebagai `None` dan baru dinilai di `validasi`.
+
+    Args:
+        baris_mentah: Keluaran `baca_csv`.
+
+    Returns:
+        Daftar `Baris` dengan urutan sama seperti di berkas.
+    """
     hasil = []
     for i, r in enumerate(baris_mentah):
+        # Zona dari kolom `zona` hanya dipakai untuk teks waktu yang tidak punya offset.
         zona = parse_zona(rapikan(r.get("zona")))
         b = Baris(
             urutan=i,
@@ -82,9 +117,22 @@ def normalisasi(baris_mentah: list[dict]) -> list[Baris]:
 
 
 def pilih_dobel(semua: list[Baris]) -> tuple[list[Baris], int]:
-    """Satu baris per id_kunjungan: `diperbarui_pada` paling baru (contoh K-0042
-    dari tim operasional). Seri, atau tidak bisa dibaca, -> yang muncul pertama.
-    Baris tanpa `diperbarui_pada` yang sah kalah dari baris yang punya."""
+    """Tahap 2: sisakan satu baris per `id_kunjungan`.
+
+    Aturan pemilihan (keputusan D1, mengikuti contoh K-0042 dari tim operasional):
+      - Pakai baris dengan `diperbarui_pada` paling baru (dibandingkan sebagai
+        waktu absolut, offset dihitung).
+      - Kalau seri, pakai baris yang muncul pertama di berkas.
+      - Baris tanpa `diperbarui_pada` yang sah kalah dari baris yang punya.
+
+    Args:
+        semua: Semua baris hasil `normalisasi`.
+
+    Returns:
+        Tuple `(dipakai, jumlah_dibuang)`:
+          - `dipakai`: satu baris per `id_kunjungan`, dalam urutan berkas;
+          - `jumlah_dibuang`: nilai `baris_dobel_dibuang` di laporan.
+    """
     terpilih: dict[str, Baris] = {}
     for b in semua:
         lama = terpilih.get(b.id_kunjungan)
@@ -95,29 +143,65 @@ def pilih_dobel(semua: list[Baris]) -> tuple[list[Baris], int]:
 
 
 def _lebih_baru(baru: Baris, lama: Baris) -> bool:
+    """True jika `baru` harus menggantikan `lama` sebagai wakil `id_kunjungan`.
+
+    `baru` selalu muncul lebih belakang di berkas daripada `lama`, jadi
+    "tidak lebih baru" (termasuk seri) berarti baris pertama tetap dipakai.
+    """
     if baru.diperbarui_pada is None:
-        return False
+        return False  # tanpa waktu sah, tidak bisa membuktikan dirinya lebih baru
     if lama.diperbarui_pada is None:
-        return True
+        return True  # yang punya waktu sah menang atas yang tidak
     return baru.diperbarui_pada > lama.diperbarui_pada  # seri -> tetap yang lama (pertama)
 
 
 def durasi_menit(mulai: datetime, selesai: datetime) -> int:
-    """Selisih dibulatkan ke atas ke menit penuh (aritmetika bilangan bulat, tanpa float)."""
+    """Hitung durasi kunjungan dalam menit, dibulatkan ke atas (aturan 4, keputusan D3).
+
+    Dihitung dengan bilangan bulat mikrodetik, bukan float, supaya tidak ada
+    galat pembulatan (misalnya 30 menit tepat tidak jadi 31 karena
+    30.000000001).
+
+    Args:
+        mulai, selesai: Datetime ber-zona. Boleh beda offset; selisihnya absolut.
+
+    Returns:
+        Menit penuh, dibulatkan ke atas. Contoh: 12:40 -> 13, 30:00 -> 30,
+        00:01 -> 1, 00:00 -> 0.
+    """
     mikro = (selesai - mulai) // timedelta(microseconds=1)
-    return -(-mikro // 60_000_000)
+    return -(-mikro // 60_000_000)  # ceil(a / b) == -(-a // b) untuk bilangan bulat
 
 
 def validasi(b: Baris) -> str | None:
-    """Alasan penolakan pertama yang cocok, atau None jika valid."""
+    """Tahap 3: periksa satu baris dan kembalikan alasan penolakan pertama yang cocok.
+
+    Urutan pengecekan (aturan 5, ditambah posisi `lainnya`):
+      1. selesai_kosong        - `selesai` kosong, `-`, `NULL`, atau bukan waktu.
+      2. lainnya               - `mulai` bukan waktu, zona tidak dikenal untuk
+                                 waktu tanpa offset, atau `id_peserta` kosong.
+                                 Diletakkan sebelum durasi karena durasi tidak
+                                 bisa dihitung tanpa `mulai` dan zona.
+      3. durasi_negatif        - `selesai` lebih awal dari `mulai` (absolut).
+      4. durasi_tidak_wajar    - durasi lebih dari 24 jam.
+      5. layanan_tidak_dikenal - tidak ada di daftar resmi.
+      6. biaya_tidak_valid     - bukan angka, negatif, atau di atas Rp50.000.000.
+
+    Args:
+        b: Baris hasil `pilih_dobel`.
+
+    Returns:
+        Nama alasan (salah satu dari `ALASAN`), atau `None` jika baris valid.
+    """
+    # Cek bentuk teks, bukan hasil parse: `selesai` yang berbentuk waktu tetapi
+    # tidak punya zona bukan "kosong". Itu masalah zona dan masuk `lainnya`.
     if not _POLA_WAKTU.match(b.selesai_teks):
         return "selesai_kosong"
     if b.mulai is None or b.selesai is None or not b.id_peserta:
-        # mulai kosong/bukan waktu, atau zona tidak dikenal untuk waktu tanpa offset
         return "lainnya"
     if b.selesai < b.mulai:
         return "durasi_negatif"
-    if b.selesai - b.mulai > BATAS_DURASI:
+    if b.selesai - b.mulai > BATAS_DURASI:  # tepat 24 jam masih lolos
         return "durasi_tidak_wajar"
     if not layanan_dikenal(b.layanan):
         return "layanan_tidak_dikenal"
@@ -127,15 +211,40 @@ def validasi(b: Baris) -> str | None:
 
 
 def _angka(x):
-    """Median bisa .5; tampilkan int jika bulat."""
+    """Tulis angka sebagai `int` bila bulat, selain itu `float`.
+
+    Dipakai untuk median: median jumlah genap bisa berakhir .5 (misalnya
+    15.5). Kalau bulat, ditulis `20`, bukan `20.0`, agar cocok dengan tipe di
+    contoh spesifikasi.
+    """
     return int(x) if x == int(x) else float(x)
 
 
 def bangun_laporan(teks_csv: str) -> dict:
+    """Buat laporan lengkap dari isi CSV kunjungan.
+
+    Alurnya: `baca_csv` -> `normalisasi` -> `pilih_dobel` -> `validasi`, lalu
+    agregasi kunjungan valid per layanan dan per tanggal.
+
+    Args:
+        teks_csv: Isi lengkap berkas `kunjungan.csv`.
+
+    Returns:
+        Dict dengan kunci dan urutan persis seperti di SPEC-LAPORAN:
+        `baris_dibaca`, `baris_dobel_dibuang`, `kunjungan_valid`,
+        `peserta_unik`, `ditolak`, `per_layanan`, `per_tanggal`.
+
+    Raises:
+        AssertionError: jika invarian
+            `baris_dibaca == kunjungan_valid + len(ditolak) + baris_dobel_dibuang`
+            tidak terpenuhi. Ini tanda ada bug, bukan tanda data buruk.
+    """
     mentah = baca_csv(teks_csv)
     semua = normalisasi(mentah)
     dipakai, dobel = pilih_dobel(semua)
 
+    # Pisahkan valid dan ditolak. Satu entri `ditolak` per id_kunjungan,
+    # karena hanya baris terpilih yang divalidasi.
     valid: list[Baris] = []
     ditolak = []
     for b in dipakai:
@@ -146,17 +255,20 @@ def bangun_laporan(teks_csv: str) -> dict:
             ditolak.append({"id_kunjungan": b.id_kunjungan, "alasan": alasan})
     ditolak.sort(key=lambda d: d["id_kunjungan"])
 
+    # Kelompokkan kunjungan valid per layanan dan per tanggal.
     per_layanan_data: dict[str, list[Baris]] = {}
     per_tanggal_data: dict[str, int] = {}
     for b in valid:
         per_layanan_data.setdefault(b.layanan, []).append(b)
-        tanggal = b.mulai.astimezone(WIB).date().isoformat()  # keputusan D2: tanggal di WIB
+        # Keputusan D2: tanggal kunjungan = tanggal `mulai` setelah dikonversi ke WIB.
+        tanggal = b.mulai.astimezone(WIB).date().isoformat()
         per_tanggal_data[tanggal] = per_tanggal_data.get(tanggal, 0) + 1
 
+    # Ringkasan per layanan, diurutkan menurut nama.
     per_layanan = []
     for nama in sorted(per_layanan_data):
         isi = per_layanan_data[nama]
-        durasi = [durasi_menit(b.mulai, b.selesai) for b in isi]
+        durasi = [durasi_menit(b.mulai, b.selesai) for b in isi]  # sudah dibulatkan ke atas
         biaya_total = sum((b.biaya for b in isi), Decimal(0))
         per_layanan.append(
             {
@@ -164,10 +276,11 @@ def bangun_laporan(teks_csv: str) -> dict:
                 "kunjungan": len(isi),
                 "durasi_total_menit": sum(durasi),
                 "durasi_median_menit": _angka(statistics.median(durasi)),
-                "biaya_total": int(biaya_total.to_integral_value()),
+                "biaya_total": int(biaya_total.to_integral_value()),  # rupiah bulat
             }
         )
 
+    # Urutan kunci di dict ini = urutan kunci di OUTPUT.json.
     laporan = {
         "baris_dibaca": len(mentah),
         "baris_dobel_dibuang": dobel,
@@ -177,5 +290,6 @@ def bangun_laporan(teks_csv: str) -> dict:
         "per_layanan": per_layanan,
         "per_tanggal": [{"tanggal": t, "kunjungan": n} for t, n in sorted(per_tanggal_data.items())],
     }
+    # Invarian dari spesifikasi; gagal di sini berarti ada baris yang hilang atau terhitung dua kali.
     assert laporan["baris_dibaca"] == laporan["kunjungan_valid"] + len(ditolak) + dobel
     return laporan

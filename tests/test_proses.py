@@ -8,10 +8,17 @@ RS = "RS Harapan Lembah Dua"
 def baris(id_, layanan="Farmasi", mulai="2027-03-02 08:00:00", selesai="2027-03-02 08:30:00",
           zona="WIB", biaya="100000", diperbarui="2027-03-02T09:00:00+07:00", peserta="P-0001",
           catatan=""):
+    """Bangun satu baris CSV kunjungan yang valid secara default.
+
+    Tiap tes cukup mengganti kolom yang sedang diuji, misalnya
+    `baris("K-1", selesai="")`. Default: Farmasi, 08:00-08:30 WIB (30 menit),
+    Rp100.000.
+    """
     return f"{id_},{peserta},{RS},{layanan},{mulai},{selesai},{zona},{biaya},{diperbarui},{catatan}"
 
 
 def alasan(lap):
+    """Ubah daftar `ditolak` di laporan jadi dict {id_kunjungan: alasan} agar mudah dibandingkan."""
     return {d["id_kunjungan"]: d["alasan"] for d in lap["ditolak"]}
 
 

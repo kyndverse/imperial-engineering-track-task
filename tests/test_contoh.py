@@ -18,6 +18,12 @@ SALAH_DI_CONTOH = {
 
 
 def _param(k):
+    """Bungkus satu kasus jadi pytest.param dengan nama kasus sebagai id.
+
+    Kasus yang harapannya salah di contoh_tes.json ditandai xfail(strict=True):
+    tes akan *gagal* bila suatu saat hasilnya cocok, supaya perubahan perilaku
+    tidak lewat tanpa disadari.
+    """
     marks = []
     if k["nama"] in SALAH_DI_CONTOH:
         marks.append(pytest.mark.xfail(reason=SALAH_DI_CONTOH[k["nama"]], strict=True))

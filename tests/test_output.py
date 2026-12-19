@@ -13,10 +13,12 @@ OUTPUT = AKAR / "OUTPUT.json"
 
 @pytest.fixture(scope="module")
 def lap():
+    """Isi OUTPUT.json yang di-commit, dibaca sekali untuk semua tes di modul ini."""
     return json.loads(OUTPUT.read_text(encoding="utf-8"))
 
 
 def _int(x):
+    """True untuk bilangan bulat sungguhan. `bool` dikecualikan karena di Python True adalah int."""
     return isinstance(x, int) and not isinstance(x, bool)
 
 

@@ -41,6 +41,7 @@ def test_tanpa_offset_dan_zona_tidak_dikenal():
 
 
 def _d(a, b, zona="WIB"):
+    """Durasi (menit, dibulatkan ke atas) antara teks waktu `a` dan `b` dengan kolom zona `zona`."""
     z = parse_zona(zona)
     return durasi_menit(parse_waktu(a, z), parse_waktu(b, z))
 

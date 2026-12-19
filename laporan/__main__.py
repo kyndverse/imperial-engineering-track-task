@@ -1,4 +1,8 @@
-"""python -m laporan data/kunjungan.csv -o OUTPUT.json"""
+"""Titik masuk baris perintah.
+
+Pemakaian:
+    python -m laporan data/kunjungan.csv -o OUTPUT.json
+"""
 
 import argparse
 import json
@@ -9,13 +13,26 @@ from .proses import bangun_laporan
 
 
 def main(argv=None) -> int:
+    """Baca CSV, bangun laporan, lalu tulis ke berkas JSON.
+
+    Args:
+        argv: Daftar argumen baris perintah. `None` berarti pakai `sys.argv`.
+            Parameter ini ada supaya fungsi mudah dipanggil dari tes.
+
+    Returns:
+        Kode keluar proses (0 = sukses).
+
+    Ringkasan hitungan dicetak ke stderr, supaya stdout tetap bersih bila
+    nanti dipakai di pipeline.
+    """
     p = argparse.ArgumentParser(description="Buat laporan kunjungan dari CSV.")
-    p.add_argument("csv", nargs="?", default="data/kunjungan.csv")
-    p.add_argument("-o", "--output", default="OUTPUT.json")
+    p.add_argument("csv", nargs="?", default="data/kunjungan.csv", help="berkas CSV masukan")
+    p.add_argument("-o", "--output", default="OUTPUT.json", help="berkas JSON keluaran")
     args = p.parse_args(argv)
 
     teks = Path(args.csv).read_text(encoding="utf-8")
     laporan = bangun_laporan(teks)
+    # ensure_ascii=False: biarkan karakter non-ASCII apa adanya; indent=2: mudah dibaca dan di-diff.
     Path(args.output).write_text(
         json.dumps(laporan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
