@@ -114,6 +114,24 @@ python -m bagian_b.evaluasi
 - **`topik`**: daftar kata kunci per topik. Yang dipilih adalah topik dengan kata kunci yang **posisinya paling awal** di teks. "Ruang tunggu" sengaja masuk fasilitas, bukan antrean. Tanpa kata kunci, hasilnya `lainnya`.
 - **`minta_dihubungi`**: ada kata kontak (hubungi, kabari, telepon, beserta imbuhannya) yang tidak berada dalam frasa penolakan ("tidak perlu", "jangan", "tidak usah") atau frasa izin ("tidak keberatan").
 
+### Kenapa aturan, bukan LLM atau machine learning
+
+Untuk catatan baru yang bahasanya beragam, LLM kemungkinan besar **lebih akurat** daripada regex. LLM lebih tahan terhadap typo dan bahasa gaul ("antri", "nelpon"), topik tersirat, negasi yang jauh dari kata kerjanya, dan kasus abu-abu seperti C-039. Di soal ini saya tetap memilih aturan karena pertimbangan berikut:
+
+- **Machine learning biasa tidak mungkin dengan 20 label.** Model yang dilatih butuh ratusan sampai ribuan contoh. 20 label bahkan tidak cukup untuk dibagi jadi data latih dan data uji. Selain itu, `waktu_tunggu_menit` adalah soal parsing dan aritmetika ("1 jam 15 menit" → 75), bukan klasifikasi.
+- **Keunggulan LLM tidak bisa dibuktikan dengan data ini.** Aturan sudah 19/20 di data yang dipakai untuk menyusunnya. Perbandingan yang adil butuh data uji yang belum pernah dilihat.
+- **Privasi data kesehatan.** Catatan memuat nomor telepon dan email. Mengirimnya ke API LLM eksternal berarti data pribadi keluar dari sistem rumah sakit (UU Pelindungan Data Pribadi, kontrak dengan RS). Perlu model yang dijalankan sendiri, perjanjian pemrosesan data, atau penyamaran data dulu.
+- **Prompt injection.** Data ini sengaja menyelipkan instruksi untuk pipeline LLM (C-017 dan K-0150). Regex kebal karena tidak mengikuti instruksi. LLM perlu pertahanan tambahan: teks diperlakukan sebagai data, output dibatasi ke pilihan tetap, dan diproses satu catatan per panggilan.
+- **Hasil yang bisa diulang dan diaudit.** `OUTPUT_B.json` dibandingkan otomatis. Aturan selalu memberi hasil yang sama, dan tiap keputusan bisa ditelusuri ke satu baris kode. Keluaran LLM bisa berubah antar-panggilan atau antar-versi model.
+- **Bisa dijalankan siapa saja.** Cukup dengan Python, tanpa API key, internet, atau biaya.
+- **Waktu.** Soal memberi 3–4 jam, dan Bagian B opsional.
+
+**Kalau ini sistem produksi**, saya akan memakai gabungan:
+1. **Waktu tunggu tetap pakai aturan**, karena butuh aritmetika yang pasti dan mudah dites.
+2. **Topik dan minta dihubungi pakai LLM.** Data pribadi disamarkan dulu, output dibatasi ke pilihan tetap (enum dan boolean), dan setiap catatan diproses sendiri-sendiri.
+3. **Bandingkan hasil LLM dengan hasil aturan.** Kalau berbeda, tandai untuk diperiksa manusia. Perbedaan itu juga jadi bahan label baru.
+4. **Labeli 100–200 catatan lagi sebagai data uji.** Keputusan memakai LLM atau tidak diambil dari angka di data uji itu.
+
 ### Hasil terhadap 20 catatan berlabel
 
 | Atribut | Benar | Akurasi |
