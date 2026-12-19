@@ -1,0 +1,106 @@
+{
+  "keterangan": "Contoh kasus kecil. Tiap kasus berisi isi CSV dan sebagian isi laporan yang diharapkan.",
+  "kasus": [
+    {
+      "nama": "satu kunjungan biasa",
+      "csv": "id_kunjungan,id_peserta,lokasi,layanan,mulai,selesai,zona,biaya,diperbarui_pada,catatan\nT-01,P-0001,RS Harapan Lembah Dua,Farmasi,2027-03-02 08:00:00,2027-03-02 08:30:00,WIB,125000,2027-03-02T08:35:00+07:00,\n",
+      "harapan": {
+        "kunjungan_valid": 1,
+        "per_layanan": [
+          {
+            "layanan": "Farmasi",
+            "kunjungan": 1,
+            "durasi_total_menit": 30,
+            "durasi_median_menit": 30,
+            "biaya_total": 125000
+          }
+        ],
+        "per_tanggal": [
+          {
+            "tanggal": "2027-03-02",
+            "kunjungan": 1
+          }
+        ]
+      }
+    },
+    {
+      "nama": "biaya dengan titik ribuan",
+      "csv": "id_kunjungan,id_peserta,lokasi,layanan,mulai,selesai,zona,biaya,diperbarui_pada,catatan\nT-02,P-0002,RS Harapan Lembah Dua,Radiologi,2027-03-02 09:00:00,2027-03-02 09:20:00,WIB,Rp 150.000,2027-03-02T09:25:00+07:00,\n",
+      "harapan": {
+        "per_layanan": [
+          {
+            "layanan": "Radiologi",
+            "kunjungan": 1,
+            "durasi_total_menit": 20,
+            "durasi_median_menit": 20,
+            "biaya_total": 150000
+          }
+        ]
+      }
+    },
+    {
+      "nama": "dobel identik",
+      "csv": "id_kunjungan,id_peserta,lokasi,layanan,mulai,selesai,zona,biaya,diperbarui_pada,catatan\nT-03,P-0003,RS Harapan Lembah Dua,Laboratorium,2027-03-03 10:00:00,2027-03-03 10:45:00,WIB,200000,2027-03-03T10:50:00+07:00,\nT-03,P-0003,RS Harapan Lembah Dua,Laboratorium,2027-03-03 10:00:00,2027-03-03 10:45:00,WIB,200000,2027-03-03T10:50:00+07:00,\n",
+      "harapan": {
+        "baris_dibaca": 2,
+        "baris_dobel_dibuang": 1,
+        "kunjungan_valid": 1
+      }
+    },
+    {
+      "nama": "selesai kosong",
+      "csv": "id_kunjungan,id_peserta,lokasi,layanan,mulai,selesai,zona,biaya,diperbarui_pada,catatan\nT-04,P-0004,RS Harapan Lembah Dua,Farmasi,2027-03-03 11:00:00,,WIB,50000,2027-03-03T11:05:00+07:00,\n",
+      "harapan": {
+        "kunjungan_valid": 0,
+        "ditolak": [
+          {
+            "id_kunjungan": "T-04",
+            "alasan": "selesai_kosong"
+          }
+        ]
+      }
+    },
+    {
+      "nama": "lintas zona",
+      "csv": "id_kunjungan,id_peserta,lokasi,layanan,mulai,selesai,zona,biaya,diperbarui_pada,catatan\nT-05,P-0005,RS Teluk Kenari Sembilan,Fisioterapi,2027-03-04T09:00:00+08:00,2027-03-04T09:30:00+07:00,WITA,180000,2027-03-04T09:40:00+07:00,\n",
+      "harapan": {
+        "kunjungan_valid": 1,
+        "per_layanan": [
+          {
+            "layanan": "Fisioterapi",
+            "kunjungan": 1,
+            "durasi_total_menit": 30,
+            "durasi_median_menit": 30,
+            "biaya_total": 180000
+          }
+        ]
+      }
+    },
+    {
+      "nama": "layanan di luar daftar",
+      "csv": "id_kunjungan,id_peserta,lokasi,layanan,mulai,selesai,zona,biaya,diperbarui_pada,catatan\nT-06,P-0006,RS Harapan Lembah Dua,Parkir,2027-03-04 12:00:00,2027-03-04 12:10:00,WIB,5000,2027-03-04T12:15:00+07:00,\n",
+      "harapan": {
+        "kunjungan_valid": 0,
+        "ditolak": [
+          {
+            "id_kunjungan": "T-06",
+            "alasan": "layanan_tidak_dikenal"
+          }
+        ]
+      }
+    },
+    {
+      "nama": "selesai sebelum mulai",
+      "csv": "id_kunjungan,id_peserta,lokasi,layanan,mulai,selesai,zona,biaya,diperbarui_pada,catatan\nT-07,P-0007,RS Bukit Awan Tujuh,Pendaftaran,2027-03-05 10:00:00,2027-03-05 09:00:00,WIT,15000,2027-03-05T08:10:00+07:00,\n",
+      "harapan": {
+        "kunjungan_valid": 0,
+        "ditolak": [
+          {
+            "id_kunjungan": "T-07",
+            "alasan": "durasi_negatif"
+          }
+        ]
+      }
+    }
+  ]
+}
