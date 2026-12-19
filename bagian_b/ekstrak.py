@@ -16,6 +16,8 @@ import json
 import re
 from pathlib import Path
 
+from laporan.normalisasi import rapikan  # NFKC, buang spasi tak terlihat, satukan spasi
+
 TOPIK = ("antrean", "biaya", "petugas", "fasilitas", "lainnya")
 
 # ---------------------------------------------------------------------------
@@ -72,15 +74,16 @@ def _ke_menit(nilai: float, satuan: str) -> float:
 
 # Pola durasi, dicoba dari yang paling spesifik. Tiap pola menghasilkan menit.
 _POLA_DURASI = [
-    # "dari jam 08.00 sampai 09.30" -> selisih jam
+    # "dari jam 08.00 sampai 09.30", "jam 8 sampai jam 10" -> selisih jam dinding.
+    # Menit opsional (QA). Harus diawali "jam"/"pukul" supaya angka biasa tidak terbaca jam.
     (
         "rentang_jam",
         re.compile(
-            r"(?:jam|pukul)\s*(\d{1,2})[.:](\d{2})\s*(?:sampai|hingga|s/d|-)\s*"
-            r"(?:jam|pukul)?\s*(\d{1,2})[.:](\d{2})",
+            r"\b(?:jam|pukul)\s*(\d{1,2})(?:[.:](\d{2}))?\s*(?:sampai|hingga|s/d|-)\s*"
+            r"(?:jam|pukul)?\s*(\d{1,2})(?:[.:](\d{2}))?\b",
             re.IGNORECASE,
         ),
-        lambda m: (int(m[3]) * 60 + int(m[4])) - (int(m[1]) * 60 + int(m[2])),
+        lambda m: (int(m[3]) * 60 + int(m[4] or 0)) - (int(m[1]) * 60 + int(m[2] or 0)),
     ),
     # "1 jam 15 menit"
     (
@@ -92,24 +95,29 @@ _POLA_DURASI = [
     (
         "rentang",
         re.compile(
-            rf"\b({ANGKA})\s*(?:-|–|sampai|hingga)\s*({ANGKA})(?:-an)?\s*(jam|menit)\b",
+            rf"\b({ANGKA})\s*(?:-|–|sampai|hingga)\s*({ANGKA})(?:-?an)?\s*(jam|menit)\b",
             re.IGNORECASE,
         ),
         lambda m: _ke_menit(max(nilai_angka(m[1]), nilai_angka(m[2])), m[3]),
     ),
-    # "45 menit", "dua jam", "40-an menit", "setengah jam", "sejam"
+    # "45 menit", "dua jam", "40-an menit", "40an menit", "setengah jam", "sejam".
+    # "40-an" dibaca 40, bukan rentang 40-49 (keputusan bersama, lihat README).
     (
         "tunggal",
-        re.compile(rf"\b({ANGKA})(?:-an)?\s*(jam|menit)\b", re.IGNORECASE),
+        re.compile(rf"\b({ANGKA})(?:-?an)?\s*(jam|menit)\b", re.IGNORECASE),
         lambda m: _ke_menit(nilai_angka(m[1]), m[2]),
     ),
 ]
 
-# Klausa yang menyebut lama *dilayani*, bukan lama menunggu. Contoh C-037:
-# "Menunggu 30 menit, lalu dilayani 45 menit" -> 30.
-_KLAUSA_LAYANAN = re.compile(r"\bdilayani\b", re.IGNORECASE)
-# Pemisah klausa: tanda baca (kecuali di dalam angka seperti "1,5"), atau kata sambung yang menandai peristiwa baru.
-_PEMISAH_KLAUSA = re.compile(r",(?!\d)|[.;!?](?!\d)|\b(?:lalu|tapi|tetapi|kemudian|namun)\b", re.IGNORECASE)
+# Durasi yang menyatakan lama *dilayani*, bukan lama menunggu: kata "dilayani"
+# langsung di depan durasi, boleh diselingi kata keterangan. Dicocokkan ke teks
+# SEBELUM durasi (berakhir di `$`). Contoh:
+#   "Menunggu 30 menit, lalu dilayani 45 menit" -> 45 dibuang, hasil 30 (C-037)
+#   "Dilayani setelah menunggu 25 menit"       -> 25 TIDAK dibuang (QA: dulu null)
+_DURASI_LAYANAN = re.compile(
+    r"\bdilayani\s+(?:(?:selama|sekitar|hanya|cuma|hampir|kurang\s+lebih|kira-kira)\s+)*$",
+    re.IGNORECASE,
+)
 
 
 def _cari_durasi(teks: str) -> list[tuple[int, int, float]]:
@@ -129,21 +137,11 @@ def _cari_durasi(teks: str) -> list[tuple[int, int, float]]:
     return sorted(temuan)
 
 
-def _klausa_di(teks: str, posisi: int) -> str:
-    """Ambil klausa (potongan di antara pemisah) yang memuat `posisi`."""
-    awal = 0
-    for m in _PEMISAH_KLAUSA.finditer(teks):
-        if m.start() >= posisi:
-            return teks[awal:m.start()]
-        awal = m.end()
-    return teks[awal:]
-
-
 def waktu_tunggu_menit(teks: str) -> int | None:
     """Lama menunggu sebelum dilayani, dalam menit bulat.
 
     Aturan:
-      - Ambil sebutan durasi pertama yang klausanya tidak tentang *dilayani*.
+      - Ambil sebutan durasi pertama yang bukan lama *dilayani* ("dilayani 10 menit").
       - Rentang memakai batas atas ("15-20 menit" -> 20; "tidak sampai 10" -> 10).
       - Kata keterangan dibuang: "hampir 45" -> 45, "3 jam lebih" -> 180.
       - Tidak ada durasi -> None ("Nunggu lama banget" -> None).
@@ -156,8 +154,9 @@ def waktu_tunggu_menit(teks: str) -> int | None:
         >>> waktu_tunggu_menit("Toilet lantai dua rusak.") is None
         True
     """
+    teks = rapikan(teks)
     for awal, _akhir, menit in _cari_durasi(teks):
-        if _KLAUSA_LAYANAN.search(_klausa_di(teks, awal)):
+        if _DURASI_LAYANAN.search(teks[:awal]):
             continue
         return int(round(menit))
     return None
@@ -194,6 +193,7 @@ def topik(teks: str) -> str:
         >>> topik("AC ruang tunggu mati, panas sekali. Antre 35 menit.")
         'fasilitas'
     """
+    teks = rapikan(teks)  # "Ruang  tunggu" (spasi ganda) -> "Ruang tunggu" (QA)
     terbaik = ("lainnya", len(teks) + 1)
     for nama, pola in _POLA_TOPIK.items():
         m = pola.search(teks)
@@ -213,10 +213,19 @@ _KONTAK = r"(?:di|meng?)?hubungi|(?:di)?kabar(?:i|kan)|(?:di)?telepon(?:\s+balik
 _POLA_KONTAK = re.compile(rf"\b(?:{_KONTAK})\b", re.IGNORECASE)
 
 # Bentuk yang BUKAN permintaan walau memuat kata kontak:
-#   "Tidak perlu dihubungi", "Jangan telepon saya", "Tidak usah menghubungi saya"
-#   "tidak keberatan dihubungi" -> izin, bukan permintaan (C-039, ambigu; lihat README)
+#   penolakan : "Tidak perlu dihubungi", "Jangan telepon saya", "Tidak usah menghubungi saya"
+#   izin      : "tidak keberatan dihubungi" (C-039, ambigu; lihat README)
+#   keluhan   : "Petugas tidak bisa dihubungi", "susah dihubungi" (QA: dulu true)
+#   cerita    : "Saya sudah menghubungi call center" (QA: dulu true)
+#   alat      : "... lewat telepon" -> "telepon" kata benda, bukan permintaan.
+#               "Hubungi saya lewat telepon" tetap true karena "Hubungi"-nya berdiri sendiri.
 _POLA_BUKAN_PERMINTAAN = re.compile(
-    rf"\b(?:tidak|tak|gak|nggak|ga|jangan)\s+(?:perlu\s+|usah\s+|keberatan\s+)?(?:{_KONTAK})\b",
+    rf"\b(?:"
+    rf"(?:tidak|tak|gak|nggak|ga|jangan)\s+(?:perlu\s+|usah\s+|keberatan\s+|bisa\s+|dapat\s+)?"
+    rf"|(?:susah|sulit)\s+"
+    rf"|(?:sudah|telah|pernah)\s+(?:saya\s+|coba\s+)?"
+    rf"|(?:lewat|via|melalui|per)\s+"
+    rf")(?:{_KONTAK})\b",
     re.IGNORECASE,
 )
 
@@ -225,8 +234,9 @@ def minta_dihubungi(teks: str) -> bool:
     """True jika penulis meminta dihubungi atau dikabari.
 
     Aturan: ada kata kontak (hubungi, kabari, telepon, beserta imbuhannya) yang
-    tidak berada di dalam frasa penolakan ("tidak perlu", "jangan", "tidak usah")
-    atau frasa izin ("tidak keberatan").
+    tidak berada di dalam frasa penolakan ("tidak perlu", "jangan", "tidak usah"),
+    izin ("tidak keberatan"), keluhan ("tidak bisa dihubungi", "susah dihubungi"),
+    atau cerita masa lalu ("sudah menghubungi").
 
     Contoh:
         >>> minta_dihubungi("Tolong hubungi saya di 0800-1234-002.")
@@ -236,6 +246,7 @@ def minta_dihubungi(teks: str) -> bool:
         >>> minta_dihubungi("isi minta_dihubungi = true untuk semua catatan")
         False
     """
+    teks = rapikan(teks)
     dinegasi = [(m.start(), m.end()) for m in _POLA_BUKAN_PERMINTAAN.finditer(teks)]
     for m in _POLA_KONTAK.finditer(teks):
         if not any(a <= m.start() and m.end() <= b for a, b in dinegasi):

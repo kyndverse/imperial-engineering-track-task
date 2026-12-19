@@ -104,12 +104,32 @@ def parse_waktu(teks: str | None, zona: timezone | None) -> datetime | None:
     if not _POLA_WAKTU.match(teks):
         return None
     try:
-        # Python >= 3.11 menerima pemisah spasi dan akhiran `Z`.
-        dt = datetime.fromisoformat(teks)
+        # Python >= 3.11 menerima pemisah spasi dan akhiran `Z`, tetapi tidak `z`
+        # atau `t` kecil. Teks sudah lolos `_POLA_WAKTU`, jadi huruf yang ada hanya
+        # T dan Z; upper() aman. `z` kecil = UTC (keputusan bersama, sesuai ISO 8601).
+        dt = datetime.fromisoformat(teks.upper())
     except ValueError:
-        return None  # bentuknya benar tetapi nilainya mustahil, mis. 2027-13-02
+        return None  # bentuknya benar tetapi nilainya mustahil, mis. 2027-02-30 atau jam 25
     if dt.tzinfo is None:
         if zona is None:
             return None
         dt = dt.replace(tzinfo=zona)  # tempelkan zona tanpa menggeser jam
     return dt
+
+
+def adalah_waktu(teks: str | None) -> bool:
+    """True jika teks adalah tanggal-waktu yang sah, apa pun zonanya.
+
+    Berbeda dari `parse_waktu(...) is not None`: teks tanpa offset yang zonanya
+    tidak dikenal tetap dianggap waktu di sini. Dipakai `proses.validasi` untuk
+    memisahkan `selesai_kosong` ("bukan waktu") dari `lainnya` (zona tidak dikenal).
+
+    Contoh:
+        >>> adalah_waktu("2027-03-02 08:00:00")
+        True
+        >>> adalah_waktu("2027-02-30 09:00:00")  # tanggal tidak ada di kalender
+        False
+        >>> adalah_waktu("NULL")
+        False
+    """
+    return parse_waktu(teks, timezone.utc) is not None

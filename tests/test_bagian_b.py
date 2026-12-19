@@ -103,3 +103,48 @@ def test_output_b_format():
             isinstance(r["waktu_tunggu_menit"], int) and not isinstance(r["waktu_tunggu_menit"], bool))
         assert r["topik"] in ("antrean", "biaya", "petugas", "fasilitas", "lainnya")
         assert isinstance(r["minta_dihubungi"], bool)
+
+
+# --- Perbaikan dari LAPORAN-QA.md ---
+
+@pytest.mark.parametrize(
+    "teks,menit",
+    [
+        ("Dilayani setelah menunggu 25 menit.", 25),  # dulu null: seluruh klausa dibuang
+        ("Dilayani selama 10 menit, tapi menunggu 40 menit.", 40),  # kata keterangan di antara
+        ("Antre 40an menit.", 40),  # sama dengan "40-an" (keputusan bersama: 40)
+        ("Antre 30-40an menit.", 40),
+        ("Antre dari jam 8 sampai jam 10.", 120),  # rentang jam tanpa menit
+        ("Antre pukul 9 hingga 10.30.", 90),
+    ],
+)
+def test_waktu_tunggu_perbaikan_qa(teks, menit):
+    assert waktu_tunggu_menit(teks) == menit
+
+
+def test_spasi_ganda_dinormalisasi():
+    assert topik("Ruang  tunggu sempit.") == "fasilitas"
+    assert topik("Ruang\u200b tunggu sempit.") == "fasilitas"
+
+
+@pytest.mark.parametrize(
+    "teks,hasil",
+    [
+        ("Saya sudah menghubungi call center tapi tidak diangkat.", False),  # cerita masa lalu
+        ("Petugas tidak bisa dihubungi lewat telepon.", False),  # keluhan
+        ("Nomor RS susah dihubungi.", False),
+        # Masih true bila ada permintaan sungguhan di kalimat yang sama.
+        ("Saya sudah menghubungi call center, tolong hubungi balik.", True),
+        ("Petugas tidak bisa dihubungi. Mohon kabari saya.", True),
+    ],
+)
+def test_minta_dihubungi_perbaikan_qa(teks, hasil):
+    assert minta_dihubungi(teks) is hasil
+
+
+@pytest.mark.parametrize(
+    "teks,hasil",
+    [("Hubungi saya lewat telepon.", True), ("Info hanya bisa didapat via telepon.", False)],
+)
+def test_telepon_sebagai_alat(teks, hasil):
+    assert minta_dihubungi(teks) is hasil

@@ -20,7 +20,7 @@ def main(argv=None) -> int:
             Parameter ini ada supaya fungsi mudah dipanggil dari tes.
 
     Returns:
-        Kode keluar proses (0 = sukses).
+        Kode keluar proses (0 = sukses, 1 = berkas masukan tidak bisa dipakai).
 
     Ringkasan hitungan dicetak ke stderr, supaya stdout tetap bersih bila
     nanti dipakai di pipeline.
@@ -31,7 +31,11 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
 
     teks = Path(args.csv).read_text(encoding="utf-8")
-    laporan = bangun_laporan(teks)
+    try:
+        laporan = bangun_laporan(teks)
+    except ValueError as e:  # mis. kolom wajib tidak ada di baris judul
+        print(f"Galat: {e}", file=sys.stderr)
+        return 1
     # ensure_ascii=False: biarkan karakter non-ASCII apa adanya; indent=2: mudah dibaca dan di-diff.
     Path(args.output).write_text(
         json.dumps(laporan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

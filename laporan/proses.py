@@ -12,7 +12,7 @@ import io
 import statistics
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from .biaya import biaya_valid, parse_biaya
 from .normalisasi import (
@@ -22,7 +22,7 @@ from .normalisasi import (
     normalisasi_peserta,
     rapikan,
 )
-from .waktu import WIB, _POLA_WAKTU, parse_waktu, parse_zona
+from .waktu import WIB, adalah_waktu, parse_waktu, parse_zona
 
 # Durasi di atas batas ini (lebih dari, bukan sama dengan) -> durasi_tidak_wajar.
 BATAS_DURASI = timedelta(hours=24)
@@ -30,12 +30,16 @@ BATAS_DURASI = timedelta(hours=24)
 # Semua alasan penolakan, dalam urutan pengecekan di `validasi`.
 ALASAN = (
     "selesai_kosong",
-    "lainnya",  # mulai/zona/peserta tidak bisa dipakai; dicek sebelum durasi
     "durasi_negatif",
     "durasi_tidak_wajar",
     "layanan_tidak_dikenal",
     "biaya_tidak_valid",
+    "lainnya",  # mulai/zona (dicek sebelum durasi) atau id_peserta kosong (dicek terakhir)
 )
+
+# Kolom yang dipakai program; `lokasi` dan `catatan` tidak dipakai dalam hitungan.
+KOLOM_WAJIB = ("id_kunjungan", "id_peserta", "layanan", "mulai", "selesai", "zona",
+               "biaya", "diperbarui_pada")
 
 
 @dataclass
@@ -75,10 +79,23 @@ def baca_csv(teks: str) -> list[dict]:
 
     Returns:
         Daftar dict dengan kunci nama kolom. Baris judul tidak ikut.
+
+    Raises:
+        ValueError: jika ada kolom wajib (`KOLOM_WAJIB`) yang tidak ada di baris
+            judul. Tanpa pengecekan ini, judul yang salah tulis (misalnya
+            `Selesai `) membuat semua baris diam-diam ditolak (temuan QA B5).
+            Nama judul dicocokkan persis, tidak dinormalisasi.
     """
     if teks.startswith("\ufeff"):  # BOM UTF-8 dari Excel/Windows
         teks = teks[1:]
-    return list(csv.DictReader(io.StringIO(teks, newline="")))
+    pembaca = csv.DictReader(io.StringIO(teks, newline=""))
+    hilang = [k for k in KOLOM_WAJIB if k not in (pembaca.fieldnames or [])]
+    if hilang:
+        raise ValueError(
+            f"Kolom wajib tidak ditemukan di baris judul CSV: {', '.join(hilang)}. "
+            f"Judul yang terbaca: {pembaca.fieldnames}"
+        )
+    return list(pembaca)
 
 
 def normalisasi(baris_mentah: list[dict]) -> list[Baris]:
@@ -176,16 +193,18 @@ def durasi_menit(mulai: datetime, selesai: datetime) -> int:
 def validasi(b: Baris) -> str | None:
     """Tahap 3: periksa satu baris dan kembalikan alasan penolakan pertama yang cocok.
 
-    Urutan pengecekan (aturan 5, ditambah posisi `lainnya`):
-      1. selesai_kosong        - `selesai` kosong, `-`, `NULL`, atau bukan waktu.
-      2. lainnya               - `mulai` bukan waktu, zona tidak dikenal untuk
-                                 waktu tanpa offset, atau `id_peserta` kosong.
-                                 Diletakkan sebelum durasi karena durasi tidak
-                                 bisa dihitung tanpa `mulai` dan zona.
+    Urutan pengecekan (aturan 5; `lainnya` muncul di dua tempat):
+      1. selesai_kosong        - `selesai` kosong, `-`, `NULL`, atau bukan waktu
+                                 (termasuk tanggal mustahil seperti 2027-02-30).
+      2. lainnya (waktu)       - `mulai` bukan waktu, atau zona tidak dikenal untuk
+                                 waktu tanpa offset. Harus dicek sebelum durasi,
+                                 karena durasi tidak bisa dihitung tanpanya.
       3. durasi_negatif        - `selesai` lebih awal dari `mulai` (absolut).
       4. durasi_tidak_wajar    - durasi lebih dari 24 jam.
       5. layanan_tidak_dikenal - tidak ada di daftar resmi.
       6. biaya_tidak_valid     - bukan angka, negatif, atau di atas Rp50.000.000.
+      7. lainnya (peserta)     - `id_peserta` kosong. Paling akhir, sesuai posisi
+                                 `lainnya` di spesifikasi (temuan QA B2).
 
     Args:
         b: Baris hasil `pilih_dobel`.
@@ -193,11 +212,11 @@ def validasi(b: Baris) -> str | None:
     Returns:
         Nama alasan (salah satu dari `ALASAN`), atau `None` jika baris valid.
     """
-    # Cek bentuk teks, bukan hasil parse: `selesai` yang berbentuk waktu tetapi
-    # tidak punya zona bukan "kosong". Itu masalah zona dan masuk `lainnya`.
-    if not _POLA_WAKTU.match(b.selesai_teks):
+    # Cek tanpa zona: `selesai` yang benar-benar waktu tetapi zonanya tidak
+    # dikenal bukan "kosong". Itu masalah zona, dan masuk `lainnya` di bawah.
+    if not adalah_waktu(b.selesai_teks):
         return "selesai_kosong"
-    if b.mulai is None or b.selesai is None or not b.id_peserta:
+    if b.mulai is None or b.selesai is None:
         return "lainnya"
     if b.selesai < b.mulai:
         return "durasi_negatif"
@@ -207,6 +226,8 @@ def validasi(b: Baris) -> str | None:
         return "layanan_tidak_dikenal"
     if not biaya_valid(b.biaya):
         return "biaya_tidak_valid"
+    if not b.id_peserta:
+        return "lainnya"
     return None
 
 
@@ -235,7 +256,8 @@ def bangun_laporan(teks_csv: str) -> dict:
         `peserta_unik`, `ditolak`, `per_layanan`, `per_tanggal`.
 
     Raises:
-        AssertionError: jika invarian
+        ValueError: jika kolom wajib tidak ada di baris judul (lihat `baca_csv`).
+        RuntimeError: jika invarian
             `baris_dibaca == kunjungan_valid + len(ditolak) + baris_dobel_dibuang`
             tidak terpenuhi. Ini tanda ada bug, bukan tanda data buruk.
     """
@@ -276,7 +298,9 @@ def bangun_laporan(teks_csv: str) -> dict:
                 "kunjungan": len(isi),
                 "durasi_total_menit": sum(durasi),
                 "durasi_median_menit": _angka(statistics.median(durasi)),
-                "biaya_total": int(biaya_total.to_integral_value()),  # rupiah bulat
+                # Rupiah bulat, setengah ke atas (1.000,50 -> 1001). Default Decimal
+                # adalah banker's rounding (QA B3); keputusan bersama: setengah ke atas.
+                "biaya_total": int(biaya_total.to_integral_value(rounding=ROUND_HALF_UP)),
             }
         )
 
@@ -291,5 +315,10 @@ def bangun_laporan(teks_csv: str) -> dict:
         "per_tanggal": [{"tanggal": t, "kunjungan": n} for t, n in sorted(per_tanggal_data.items())],
     }
     # Invarian dari spesifikasi; gagal di sini berarti ada baris yang hilang atau terhitung dua kali.
-    assert laporan["baris_dibaca"] == laporan["kunjungan_valid"] + len(ditolak) + dobel
+    # Pakai raise, bukan assert: assert dimatikan bila Python dijalankan dengan -O (QA B7).
+    if laporan["baris_dibaca"] != laporan["kunjungan_valid"] + len(ditolak) + dobel:
+        raise RuntimeError(
+            f"Invarian gagal: baris_dibaca={laporan['baris_dibaca']} != valid "
+            f"{laporan['kunjungan_valid']} + ditolak {len(ditolak)} + dobel {dobel}"
+        )
     return laporan
