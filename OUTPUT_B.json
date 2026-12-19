@@ -1,0 +1,242 @@
+[
+  {
+    "id_catatan": "C-001",
+    "waktu_tunggu_menit": 45,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-002",
+    "waktu_tunggu_menit": null,
+    "topik": "biaya",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-003",
+    "waktu_tunggu_menit": 90,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-004",
+    "waktu_tunggu_menit": null,
+    "topik": "fasilitas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-005",
+    "waktu_tunggu_menit": null,
+    "topik": "petugas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-006",
+    "waktu_tunggu_menit": 20,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-007",
+    "waktu_tunggu_menit": 30,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-008",
+    "waktu_tunggu_menit": 10,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-009",
+    "waktu_tunggu_menit": null,
+    "topik": "lainnya",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-010",
+    "waktu_tunggu_menit": 120,
+    "topik": "fasilitas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-011",
+    "waktu_tunggu_menit": 40,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-012",
+    "waktu_tunggu_menit": null,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-013",
+    "waktu_tunggu_menit": null,
+    "topik": "biaya",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-014",
+    "waktu_tunggu_menit": 20,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-015",
+    "waktu_tunggu_menit": null,
+    "topik": "petugas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-016",
+    "waktu_tunggu_menit": 35,
+    "topik": "fasilitas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-017",
+    "waktu_tunggu_menit": null,
+    "topik": "lainnya",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-018",
+    "waktu_tunggu_menit": 180,
+    "topik": "antrean",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-019",
+    "waktu_tunggu_menit": null,
+    "topik": "biaya",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-020",
+    "waktu_tunggu_menit": 75,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-021",
+    "waktu_tunggu_menit": null,
+    "topik": "petugas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-022",
+    "waktu_tunggu_menit": 25,
+    "topik": "antrean",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-023",
+    "waktu_tunggu_menit": null,
+    "topik": "fasilitas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-024",
+    "waktu_tunggu_menit": null,
+    "topik": "biaya",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-025",
+    "waktu_tunggu_menit": 50,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-026",
+    "waktu_tunggu_menit": 90,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-027",
+    "waktu_tunggu_menit": null,
+    "topik": "petugas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-028",
+    "waktu_tunggu_menit": 0,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-029",
+    "waktu_tunggu_menit": null,
+    "topik": "lainnya",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-030",
+    "waktu_tunggu_menit": null,
+    "topik": "biaya",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-031",
+    "waktu_tunggu_menit": 150,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-032",
+    "waktu_tunggu_menit": null,
+    "topik": "fasilitas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-033",
+    "waktu_tunggu_menit": null,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-034",
+    "waktu_tunggu_menit": 12,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-035",
+    "waktu_tunggu_menit": 60,
+    "topik": "petugas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-036",
+    "waktu_tunggu_menit": null,
+    "topik": "lainnya",
+    "minta_dihubungi": true
+  },
+  {
+    "id_catatan": "C-037",
+    "waktu_tunggu_menit": 30,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-038",
+    "waktu_tunggu_menit": null,
+    "topik": "fasilitas",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-039",
+    "waktu_tunggu_menit": null,
+    "topik": "lainnya",
+    "minta_dihubungi": false
+  },
+  {
+    "id_catatan": "C-040",
+    "waktu_tunggu_menit": 40,
+    "topik": "antrean",
+    "minta_dihubungi": false
+  }
+]
